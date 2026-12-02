@@ -1,24 +1,51 @@
-# Lab0 — Data Preprocessing with CI Fundamentals
+# MLOps Project (Lab1)
 
-Project for the **MLOps** course (Master's degree in Machine Learning).
-It implements a set of data preprocessing techniques (logic), a command
-line interface (CLI) to use them, and a test suite (unit and integration
-tests) that checks both components.
+[![CI](https://github.com/aimar-al/Mlops-project/actions/workflows/ci.yml/badge.svg)](https://github.com/aimar-al/Mlops-project/actions/workflows/ci.yml)
+
+Project of the **MLOps** course (Master's Degree in Machine Learning).
+This first lab builds the base of an image classification tool that will
+be completed in the next labs. It is organized around three components:
+
+- **Logic** (`mylib/`): a reusable library with the image processing
+  functions — loading images (from a path or from raw bytes), resizing,
+  grayscale conversion and the class prediction (random, as a placeholder
+  for the deep learning model of Lab3).
+- **CLI** (`cli/`): a command line interface (click) to interact with the
+  logic: `predict`, `resize`, `grayscale` and `classes` commands.
+- **API** (`api/`): a REST API (FastAPI) that exposes the logic as a
+  microservice: HTML home page, `/health` health check, `/predict` and
+  `/resize` endpoints with multipart/form-data uploads.
+
+The three components are tested with **pytest** (unit tests of the logic
+and integration tests of the CLI with `CliRunner` and of the API with the
+`TestClient` of `fastapi.testclient`), formatted with **black**, and
+checked with **pylint**. The common tasks are automated in a **Makefile**
+and run on every push by the CI pipeline of GitHub Actions.
 
 ## Project structure
 
 ```
-Lab0/
-├── src/
-│   ├── preprocessing.py   # logic: the preprocessing functions
-│   ├── cli.py             # CLI with click (group cli: clean, numeric, text, struct)
-│   └── __init__.py
+Mlops-project/
+├── .github/workflows/ci.yml   # CI pipeline (GitHub Actions)
+├── api/
+│   ├── __init__.py
+│   └── api.py                 # REST API (FastAPI)
+├── cli/
+│   ├── __init__.py
+│   └── cli.py                 # CLI (click)
+├── mylib/
+│   ├── __init__.py
+│   └── imaging.py             # logic of the application
+├── templates/
+│   └── home.html              # home page of the API
 ├── tests/
-│   ├── test_preprocessing.py   # unit tests of the logic
-│   └── test_cli.py             # integration tests (CLI <-> logic, CliRunner)
-├── pyproject.toml         # dependencies and tool configuration
-├── .python-version        # fixed Python version (3.13)
-└── README.md
+│   ├── conftest.py            # shared fixtures and image helper
+│   ├── test_logic.py
+│   ├── test_cli.py
+│   └── test_api.py
+├── Makefile                   # install, lint, format, test... tasks
+├── pyproject.toml             # dependencies (versions pinned in uv.lock)
+└── .python-version            # fixed Python version (3.13)
 ```
 
 ## Setup
@@ -27,65 +54,61 @@ The project uses [uv](https://docs.astral.sh/uv/) as package and
 environment manager:
 
 ```bash
-uv sync          # creates .venv and installs the dependencies from uv.lock
+make install        # equivalent to: uv sync --locked
 ```
 
-Runtime dependency: `click`. Development dependencies (installed with the
-default `uv sync`, they would be added with `uv add --dev`): `black`,
-`pylint`, `pytest`, `pytest-cov`.
+Runtime dependencies: click, fastapi, uvicorn, jinja2, python-multipart
+and pillow. Development dependencies (added with `uv add --dev`): pylint,
+pytest, pytest-cov, black and httpx.
 
 ## Usage
 
-The CLI has a general group `cli` with four subgroups, one command per
-function of the logic:
+### CLI
 
 ```bash
-uv run python -m src.cli --help
-uv run python -m src.cli clean remove-missing 1 None nan data
-uv run python -m src.cli clean fill-missing 1 None nan 3 --fill 9
-uv run python -m src.cli numeric normalize 1 2 3 4 5 --min 0 --max 10
-uv run python -m src.cli numeric standardize 2 4 6 8
-uv run python -m src.cli numeric clip 1 5 10 --min 2 --max 8
-uv run python -m src.cli numeric to-int -- 3 -2 3.7 abc 4
-uv run python -m src.cli numeric log 1 2.718281828459045 10
-uv run python -m src.cli text tokenize "Hello, World! 123"
-uv run python -m src.cli text remove-punctuation "Hello, World!"
-uv run python -m src.cli text remove-stopwords "The cat is on the mat" --stopwords "the,is,on"
-uv run python -m src.cli struct shuffle 1 2 3 4 --seed 42
-uv run python -m src.cli struct flatten 1,2,3 4,5
-uv run python -m src.cli struct unique 3 1 3 2 1
+uv run python -m cli.cli --help
+uv run python -m cli.cli classes
+uv run python -m cli.cli predict perro.jpg
+uv run python -m cli.cli resize perro.jpg --width 50 --height 50 --output small.jpg
+uv run python -m cli.cli grayscale perro.jpg --output gray.jpg
 ```
 
-Notes:
-
-- Lists are passed as several arguments (one value per argument); `flatten`
-  receives one sublist per argument, with its items separated by commas.
-- A value is treated as missing when it is `None`, NaN, an empty string, or
-  the string `"nan"`/`"none"` (ignoring case and surrounding spaces).
-- `remove-punctuation` is implemented by the logic function
-  `select_alphanumeric` (it keeps alphanumeric characters and spaces).
-- Values that start with `-` (for example negative numbers) need `--`
-  before them so that they are not taken as options.
-
-## Quality checks
+### API
 
 ```bash
-uv run python -m pylint src/*.py             # linting
-uv run black src/*.py                        # formatting
-uv run python -m pytest -v                   # testing
-uv run python -m pytest -v --cov=src         # testing with coverage
+make run-api        # uv run python -m api.api (automatic reload)
 ```
 
-## Testing strategy
+Then open http://localhost:8000 in the browser. The endpoints are:
 
-- **Unit tests** (`tests/test_preprocessing.py`): one test group per logic
-  function, including edge cases (empty lists, constant lists, NaN, non
-  numerical values, reproducibility of the shuffle with a seed). A shared
-  `numeric_list` fixture is reused by several tests, and
-  `pytest.mark.parametrize` is used both in functionalities without
-  options (fill missing, remove duplicated) and with options (normalize
-  ranges, clip ranges, conversions).
-- **Integration tests** (`tests/test_cli.py`): a shared `CliRunner`
-  fixture invokes commands of the four groups and checks the output of the
-  CLI against the expected logic results (for instance, the shuffle of the
-  CLI is compared with the same shuffle executed by the logic).
+| Endpoint         | Method | Description                                  |
+|------------------|--------|----------------------------------------------|
+| `/`              | GET    | HTML home page (`templates/home.html`)        |
+| `/health`        | GET    | Health check: `{"status": "ok"}`              |
+| `/predict`       | POST   | Random class of the uploaded image            |
+| `/resize`        | POST   | Uploaded image resized to `width` x `height`  |
+
+The interactive documentation is at http://localhost:8000/docs.
+
+## Quality checks (Makefile)
+
+```bash
+make install        # install the dependencies (uv sync --locked)
+make lint           # pylint over api, cli and mylib
+make format         # black formatting
+make format-check   # check the format without modifying the code (CI option)
+make test           # pytest with coverage (minimum 90%)
+make refactor       # format + lint
+make all            # install, format-check, lint and test (CI pipeline)
+```
+
+## CI pipeline
+
+The pipeline (`.github/workflows/ci.yml`) runs on every push and pull
+request. It checks out the repository, installs uv with cache, installs
+the packages (`make install`, which fails if `uv.lock` is out of date),
+checks the format, lints the code and tests it with minimum coverage.
+
+## License
+
+Distributed under the MIT License (see `LICENSE`).

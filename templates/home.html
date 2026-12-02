@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLOps Lab1 API — Image Classifier</title>
+    <style>
+        body {
+            font-family: Georgia, 'Times New Roman', serif;
+            max-width: 42rem;
+            margin: 0 auto;
+            padding: clamp(1.5rem, 5vw, 3rem);
+            line-height: 1.6;
+            color: #1a1a1a;
+        }
+        h1 { font-size: clamp(1.6rem, 5vw, 2.4rem); margin-bottom: 0.3rem; }
+        p.subtitle { color: #555; margin-top: 0; }
+        a { color: #0d6efd; }
+        ul { padding-left: 1.2rem; }
+        li { margin-bottom: 0.4rem; }
+        code {
+            background: #f1f5f9;
+            padding: 0.1rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <h1>Welcome to the API of the image classifier</h1>
+    <p class="subtitle">MLOps course — Lab1: logic, CLI and REST API.</p>
+    <p>
+        This API classifies images (randomly, for this first lab) and resizes them.
+        Test the endpoints of the application in the
+        <a href="/docs">interactive documentation (/docs)</a>.
+    </p>
+    <ul>
+        <li><strong>GET /</strong> — this home page.</li>
+        <li><strong>GET /health</strong> — health check of the service.</li>
+        <li><strong>POST /predict</strong> — upload an image and get its (random) class.</li>
+        <li><strong>POST /resize</strong> — upload an image and resize it to a given width and height.</li>
+    </ul>
+    <p>Health check: <a href="/health">/health</a></p>
+</body>
+</html>
