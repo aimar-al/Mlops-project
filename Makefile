@@ -1,4 +1,4 @@
-# Makefile of the MLOps project (Lab1)
+# Makefile of the MLOps project (Lab2)
 # Usage: make <option-name>
 
 install:
@@ -23,4 +23,7 @@ all: install format-check lint test
 run-api:
 	uv run python -m api.api
 
-.PHONY: install lint format format-check test refactor all run-api
+run-gui:
+	API_URL=http://localhost:8000 uv run python gui/app.py
+
+.PHONY: install lint format format-check test refactor all run-api run-gui
