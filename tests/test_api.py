@@ -1,10 +1,4 @@
-"""Integration tests of the API (api/api.py) with the fastapi TestClient.
-
-The tests use a shared client fixture (TestClient), made like the
-CliRunner fixture of the CLI tests. The image is sent as multipart/form-
-data: the binary file in the files dictionary and the size parameters in
-the data dictionary, as described in the lab guide.
-"""
+"""Integration tests of the API (api/api.py) with the FastAPI TestClient."""
 
 import io
 
@@ -13,13 +7,14 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from api.api import app
-from mylib.imaging import CLASS_NAMES
+from mylib.imaging import load_labels
 
 
 @pytest.fixture
-def client() -> TestClient:
-    """Provide a TestClient shared by all the API integration tests."""
-    return TestClient(app)
+def client():
+    """Provide a TestClient running the FastAPI lifespan context."""
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def test_home(client):
@@ -31,20 +26,22 @@ def test_home(client):
 
 
 def test_health(client):
-    """The health endpoint returns the health check response."""
+    """The health endpoint returns status ok and the deployed model metadata."""
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["version"] is not None
 
 
 def test_predict(client, image_bytes):
-    """The predict endpoint returns one of the valid class names."""
+    """The predict endpoint returns one of the 37 pet class names."""
     response = client.post(
         "/predict",
         files={"file": ("perro.jpg", image_bytes, "image/jpeg")},
     )
     assert response.status_code == 200
-    assert response.json()["predicted_class"] in CLASS_NAMES
+    assert response.json()["predicted_class"] in load_labels()
 
 
 def test_predict_empty_file(client):

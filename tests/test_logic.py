@@ -1,22 +1,23 @@
-"""Unit tests of the image processing logic (mylib/imaging.py).
+"""Unit tests of the image processing and ONNX inference logic (mylib/imaging.py)."""
 
-Every function of the logic is tested in isolation, including the error
-cases (missing files, invalid images and invalid sizes). The image bytes
-come from the shared fixture defined in conftest.py.
-"""
+import os
 
+import numpy as np
 import pytest
 from PIL import Image
 
 from mylib.imaging import (
-    CLASS_NAMES,
+    DEFAULT_LABELS_PATH,
+    DEFAULT_METADATA_PATH,
+    DEFAULT_MODEL_PATH,
+    PetClassifier,
     convert_to_grayscale,
     load_image_from_bytes,
     load_image_from_path,
-    predict_class,
+    load_labels,
+    load_metadata,
     resize_image,
 )
-from tests.conftest import make_image_bytes
 
 
 @pytest.fixture
@@ -25,6 +26,22 @@ def image_file(tmp_path, image_bytes):
     path = tmp_path / "perro.jpg"
     path.write_bytes(image_bytes)
     return str(path)
+
+
+def test_exported_artifacts_exist():
+    """The serialized ONNX model, labels and metadata must exist before containerization."""
+    assert os.path.isfile(DEFAULT_MODEL_PATH)
+    assert os.path.isfile(DEFAULT_LABELS_PATH)
+    assert os.path.isfile(DEFAULT_METADATA_PATH)
+
+
+def test_load_labels_and_metadata():
+    """The labels list has 37 pet classes and metadata describes the champion version."""
+    labels = load_labels()
+    assert len(labels) == 37
+    metadata = load_metadata()
+    assert metadata["num_classes"] == 37
+    assert load_metadata("non_existent_metadata.json") == {}
 
 
 def test_load_image_from_path(image_file):
@@ -87,19 +104,19 @@ def test_convert_to_grayscale(image_file):
     assert gray.mode == "L"
 
 
-def test_predict_class_returns_valid_class(image_file):
-    """The predicted class is always one of the defined class names."""
+def test_classifier_preprocess_and_predict(image_file):
+    """Preprocess produces a (1, 3, 224, 224) [0, 1] tensor and predict returns a valid breed."""
     image = load_image_from_path(image_file)
-    assert predict_class(image) in CLASS_NAMES
+    classifier = PetClassifier()
+    batch = classifier.preprocess(image)
+    assert batch.shape == (1, 3, 224, 224)
+    assert batch.dtype == np.float32
+    assert 0.0 <= float(batch.min()) <= float(batch.max()) <= 1.0
+    assert classifier.predict(image) in load_labels()
 
 
-def test_predict_class_reproducible_with_seed(image_file):
-    """The same seed always produces the same predicted class."""
-    image = load_image_from_path(image_file)
-    assert predict_class(image, seed=7) == predict_class(image, seed=7)
-
-
-def test_predict_class_without_image():
+def test_classifier_without_image():
     """Predicting without an image raises ValueError."""
+    classifier = PetClassifier()
     with pytest.raises(ValueError):
-        predict_class(None)
+        classifier.predict(None)

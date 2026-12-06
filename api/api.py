@@ -1,27 +1,30 @@
-"""REST API (FastAPI) of the MLOps project.
+"""REST API (FastAPI) of the MLOps project (Lab 3: ONNX Runtime serving)."""
 
-The API exposes the image processing logic as a microservice: the home
-page (HTML), a health check endpoint, a random prediction endpoint and a
-resize endpoint. The image is uploaded as a binary file (multipart/form-
-data) and the size parameters are sent as form fields.
-
-Run it from the project root with: uv run python -m api.api (or make
-run-api), and open http://localhost:8000 in the browser.
-"""
-
+from contextlib import asynccontextmanager
 import io
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
-from mylib.imaging import load_image_from_bytes, predict_class, resize_image
+from mylib.imaging import PetClassifier, load_image_from_bytes, load_metadata, resize_image
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    """Load the ONNX classifier once at startup and store it in app.state."""
+    application.state.classifier = PetClassifier()
+    application.state.model_metadata = load_metadata()
+    yield
+
 
 app = FastAPI(
-    title="MLOps Lab1 API - Image Classifier",
-    description="API of the first MLOps lab: random image classifier with resize.",
-    version="0.1.0",
+    title="MLOps Lab3 API - Pet Classifier",
+    description="API of the MLOps project: Oxford-IIIT Pet classifier served with ONNX Runtime.",
+    version="0.3.0",
+    lifespan=lifespan,
 )
 templates = Jinja2Templates(directory="templates")
 
@@ -33,34 +36,33 @@ def home(request: Request):
 
 
 @app.get("/health")
-def health():
-    """Return the health check response used to monitor the service."""
-    return {"status": "ok"}
+def health(request: Request):
+    """Return service health and metadata of the champion model in production."""
+    metadata = getattr(request.app.state, "model_metadata", {})
+    return {
+        "status": "ok",
+        "model_name": metadata.get("model_name"),
+        "version": metadata.get("version"),
+        "run_id": metadata.get("run_id"),
+        "val_accuracy": metadata.get("val_accuracy"),
+        "test_accuracy": metadata.get("test_accuracy"),
+    }
 
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...)):
-    """Predict (randomly) the class of the uploaded image.
-
-    The image is received as a multipart/form-data binary file. When the
-    file cannot be decoded as an image, a 400 error is returned.
-    """
+async def predict(request: Request, file: UploadFile = File(...)):
+    """Predict the pet breed of the uploaded image using the ONNX model."""
     try:
         image = load_image_from_bytes(await _read_image(file))
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    return {"predicted_class": predict_class(image)}
+    predicted_class = await run_in_threadpool(request.app.state.classifier.predict, image)
+    return {"predicted_class": predicted_class}
 
 
 @app.post("/resize")
 async def resize(file: UploadFile = File(...), width: int = Form(...), height: int = Form(...)):
-    """Resize the uploaded image to the given width and height.
-
-    The image is received as a multipart/form-data binary file and the
-    size parameters as form fields. The response is the resized image in
-    JPEG format. When the file cannot be decoded or the size is not
-    valid, a 400 error is returned.
-    """
+    """Resize the uploaded image to the given width and height."""
     try:
         image = load_image_from_bytes(await _read_image(file))
         resized = resize_image(image, width, height)

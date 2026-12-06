@@ -1,0 +1,24 @@
+{
+  "model_name": "workspace.default.pet_classifier",
+  "version": "2",
+  "run_id": "0e52d8ac0282406da7688516f9412134",
+  "run_name": "resnet18_lr0.0015930522616241021_bs64_e15",
+  "val_accuracy": 0.8899456521739131,
+  "test_accuracy": 0.8689016080675933,
+  "params": {
+    "model": "resnet18",
+    "lr": "0.0015930522616241021",
+    "batch_size": "64",
+    "epochs": "15",
+    "seed": "42"
+  },
+  "onnx_opset": 18,
+  "input_size": [
+    224,
+    224
+  ],
+  "num_classes": 37,
+  "normalization": "ImageNet mean/std, embedded as the first layer of the ONNX model",
+  "serving_preprocessing": "Resize(224, 224) + ToTensor only, no normalize outside the model",
+  "exported_at": "2026-12-06T19:34:20.119779+00:00"
+}

@@ -42,6 +42,7 @@ RUN useradd --create-home --uid 1000 appuser
 
 COPY --from=builder /app/.venv /app/.venv
 COPY api ./api
+COPY artifacts ./artifacts
 COPY mylib ./mylib
 COPY templates ./templates
 

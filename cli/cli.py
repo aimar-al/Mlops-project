@@ -1,20 +1,12 @@
-"""Command line interface (CLI) of the MLOps project.
-
-The interface is built with Click and interacts with the image processing
-logic: it can predict the class of an image, resize it or convert it to
-grayscale. Run it from the project root, for example:
-
-    uv run python -m cli.cli --help
-    uv run python -m cli.cli predict perro.jpg
-"""
+"""Command line interface (CLI) of the MLOps project."""
 
 import click
 
 from mylib.imaging import (
-    CLASS_NAMES,
+    PetClassifier,
     convert_to_grayscale,
     load_image_from_path,
-    predict_class,
+    load_labels,
     resize_image,
 )
 
@@ -27,12 +19,10 @@ def cli() -> None:
 @cli.command()
 @click.argument("file", type=click.Path(exists=True))
 def predict(file: str) -> None:
-    """Predict (randomly) the class of the image in FILE.
-
-    Example: uv run python -m cli.cli predict perro.jpg
-    """
+    """Predict the class of the image in FILE using the ONNX model."""
     image = load_image_from_path(file)
-    click.echo(f"Predicted class: {predict_class(image)}")
+    classifier = PetClassifier()
+    click.echo(f"Predicted class: {classifier.predict(image)}")
 
 
 @cli.command()
@@ -41,10 +31,7 @@ def predict(file: str) -> None:
 @click.option("--height", type=int, required=True, help="Height of the resulting image.")
 @click.option("--output", required=True, help="Path where the resized image is saved.")
 def resize(file: str, width: int, height: int, output: str) -> None:
-    """Resize the image in FILE to the given --width and --height.
-
-    Example: uv run python -m cli.cli resize perro.jpg --width 50 --height 50 --output small.jpg
-    """
+    """Resize the image in FILE to the given --width and --height."""
     image = load_image_from_path(file)
     try:
         resized = resize_image(image, width, height)
@@ -58,10 +45,7 @@ def resize(file: str, width: int, height: int, output: str) -> None:
 @click.argument("file", type=click.Path(exists=True))
 @click.option("--output", required=True, help="Path where the grayscale image is saved.")
 def grayscale(file: str, output: str) -> None:
-    """Convert the image in FILE to grayscale.
-
-    Example: uv run python -m cli.cli grayscale perro.jpg --output gray.jpg
-    """
+    """Convert the image in FILE to grayscale."""
     image = load_image_from_path(file)
     convert_to_grayscale(image).save(output)
     click.echo(f"Saved grayscale image to {output}")
@@ -69,8 +53,8 @@ def grayscale(file: str, output: str) -> None:
 
 @cli.command()
 def classes() -> None:
-    """List the class names the predictor can choose from."""
-    click.echo(", ".join(CLASS_NAMES))
+    """List the class names the ONNX classifier can predict."""
+    click.echo(", ".join(load_labels()))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 [MAIN]
-ignored-modules=torch,torchvision,mlflow,optuna,sklearn,matplotlib
+ignored-modules=torch,torchvision,mlflow,optuna,sklearn,matplotlib,onnx
 
 [MESSAGES CONTROL]
 # Optional: disable refactor (R) and conventions (C)
