@@ -23,6 +23,14 @@ dev = [
     "gradio>=5.49.1,<6",
     "requests>=2.34.2",
 ]
+train = [
+    "mlflow>=3.18.0",
+    "onnx>=1.23.2",
+    "onnxscript>=0.7.2",
+    "optuna>=5.1.0",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
 
 [tool.uv]
 package = false

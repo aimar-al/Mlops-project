@@ -15,3 +15,11 @@ htmlcov/
 .idea/
 
 # Note: uv.lock is committed on purpose (reproducible installs).
+
+# Lab3: experiment tracking and training artifacts
+data/
+mlflow.db
+mlruns/
+.env
+plots/
+results/

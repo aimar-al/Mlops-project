@@ -5,7 +5,7 @@ install:
 	uv sync --locked
 
 lint:
-	uv run python -m pylint api/*.py cli/*.py mylib/*.py
+	uv run python -m pylint --rcfile=.pylintrc api/*.py cli/*.py mylib/*.py
 
 format:
 	uv run black api/*.py cli/*.py mylib/*.py tests/*.py
